@@ -1,0 +1,39 @@
+== Phát hiện 1: lịch đã hủy vẫn chiếm khung giờ ==
+  POST /api/bookings {"roomId":1,"owner":"Nam","title":"Thu","date":"2030-01-01","startTime":"09:00","endTime":"10:00"}
+    -> 201 {"ok":true}
+  PATCH /api/bookings/4/cancel {"scope":"single"}
+    -> 200 {"ok":true,"id":4,"status":"cancelled","cancelledIds":[4]}
+  GET /api/rooms?date=2030-01-01 
+    -> 200 [{"id":1,"name":"Phòng Sen","capacity":6,"bookedSlots":[{"startTime":"09:00","endTime":"10:00"}]},{"id":2,"name":"Phòng Trúc","capacity":10,"bookedSlots":[]},{"id":3,"name":"Phòng Mai","capacity":20,"bookedSlots":[]}]
+  bookedSlots phòng 1: [{"startTime":"09:00","endTime":"10:00"}] (mong đợi: [])
+
+== Phát hiện 2: roomId sai kiểu làm sập server ==
+  POST /api/bookings {"roomId":true,"owner":"Nam","title":"Thu","date":"2030-01-01","startTime":"09:00","endTime":"10:00"}
+    -> LỖI KẾT NỐI: UND_ERR_SOCKET
+  GET /api/health 
+    -> LỖI KẾT NỐI: ECONNREFUSED
+  Mã thoát của server: 1 (mong đợi: null, tức vẫn đang chạy)
+
+== Phát hiện 3 (phần API): ngày sai định dạng hoặc rỗng ==
+  GET /api/rooms?date=2027-03-15 
+    -> 200 [{"id":1,"name":"Phòng Sen","capacity":6,"bookedSlots":[{"startTime":"09:00","endTime":"10:00"}]},{"id":2,"name":"Phòng Trúc","capacity":10,"bookedSlots":[{"startTime":"13:30","endTime":"14:30"}]},{"id":3,"name":"Phòng Mai","capacity":20,"bookedSlots":[]}]
+  GET /api/rooms?date= 
+    -> 200 [{"id":1,"name":"Phòng Sen","capacity":6},{"id":2,"name":"Phòng Trúc","capacity":10},{"id":3,"name":"Phòng Mai","capacity":20}]
+  GET /api/rooms?date=15/03/2027 
+    -> 200 [{"id":1,"name":"Phòng Sen","capacity":6,"bookedSlots":[]},{"id":2,"name":"Phòng Trúc","capacity":10,"bookedSlots":[]},{"id":3,"name":"Phòng Mai","capacity":20,"bookedSlots":[]}]
+
+== Phát hiện 4: đổi giờ về thời điểm đã qua ==
+  POST /api/bookings {"roomId":1,"owner":"Nam","title":"Thu","date":"2026-12-30","startTime":"23:50","endTime":"23:59"}
+    -> 201 {"ok":true}
+  PATCH /api/bookings/4/reschedule {"startTime":"00:00","endTime":"00:01"}
+    -> 200 {"ok":true,"id":4,"startTime":"00:00","endTime":"00:01"}
+  PATCH /api/bookings/4/cancel {"scope":"single"}
+    -> 409 {"error":"Không thể hủy lịch đã bắt đầu hoặc đã qua"}
+
+== Phát hiện 6: đặt lịch trong quá khứ ==
+  POST /api/bookings {"roomId":1,"owner":"Nam","title":"Thu","date":"2020-01-01","startTime":"09:00","endTime":"10:00"}
+    -> 201 {"ok":true}
+
+== Phát hiện 7: lặp hằng tuần vượt năm 9999 ==
+  POST /api/bookings {"roomId":1,"owner":"Nam","title":"Thu","date":"9999-12-28","startTime":"09:00","endTime":"10:00","repeatWeekly":true,"weeks":2}
+    -> 201 {"ok":true,"createdCount":2,"seriesId":"c499e7b0-7437-4fec-bdc4-2f9a8753032f","dates":["9999-12-28","+010000-01"]}
