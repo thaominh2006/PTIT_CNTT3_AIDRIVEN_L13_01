@@ -56,4 +56,16 @@ describe('Booking API safety', () => {
     });
     assert.equal(moved.status, 409);
   });
+
+  it('does not count a cancelled booking as a booked slot', async () => {
+    const date = '2030-05-09';
+    assert.equal((await post(JSON.stringify({...valid, date}))).status, 201);
+    assert.equal((await post(JSON.stringify({...valid, date, startTime: '11:00', endTime: '12:00'}))).status, 201);
+    const list = (await server.api('/api/bookings')).body;
+    const target = list.find((booking) => booking.date === date && booking.startTime === '09:00');
+    assert.equal((await server.api(`/api/bookings/${target.id}/cancel`, {method: 'PATCH'})).status, 200);
+    const rooms = (await server.api(`/api/rooms?date=${date}`)).body;
+    const room = rooms.find((item) => item.id === valid.roomId);
+    assert.deepEqual(room.bookedSlots, [{startTime: '11:00', endTime: '12:00'}]);
+  });
 });
