@@ -84,7 +84,7 @@ createServer(async (request, response) => {
     if (!date) return send(response, 200, rooms);
 
     const slotStmt = db.prepare(
-      "SELECT start_time AS startTime, end_time AS endTime FROM bookings WHERE room_id = ? AND date = ? ORDER BY start_time ASC",
+      "SELECT start_time AS startTime, end_time AS endTime FROM bookings WHERE room_id = ? AND date = ? AND status = 'booked' ORDER BY start_time ASC",
     );
     const enriched = rooms.map((room) => ({...room, bookedSlots: slotStmt.all(room.id, date)}));
     return send(response, 200, enriched);
